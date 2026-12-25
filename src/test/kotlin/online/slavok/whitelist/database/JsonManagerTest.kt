@@ -1,7 +1,9 @@
 package online.slavok.whitelist.database
 
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -75,13 +77,40 @@ class JsonManagerTest {
     }
 
     @Test
-    fun `corrupt file recovers to empty whitelist`() {
-        val file = File(dir.toFile(), "corrupt.json")
-        file.writeText("}{ not json")
+    fun `unreadable file is kept and lets nobody in`() {
+        val broken = listOf("}{ not json", "", """["Steve", """, """["Steve",]""")
+        for (content in broken) {
+            val file = File(dir.toFile(), "corrupt.json")
+            file.writeText(content)
+            val db = JsonManager(file)
+            assertNotNull(db.error)
+            assertFalse(db.inWhitelist("Steve"))
+            assertFalse(db.addPlayer("Steve"))
+            assertFalse(db.removePlayer("Steve"))
+            assertFalse(db.inWhitelist("Steve"))
+            assertEquals(content, file.readText())
+        }
+    }
+
+    @Test
+    fun `invalid utf-8 is unreadable rather than silently altered`() {
+        val file = File(dir.toFile(), "latin1.json")
+        val bytes = """["J?rg"]""".toByteArray().also { it[3] = 0xF6.toByte() }
+        file.writeBytes(bytes)
         val db = JsonManager(file)
-        assertTrue(db.getAll().isEmpty())
-        // and it is still usable after recovery
-        assertTrue(db.addPlayer("Steve"))
-        assertTrue(db.inWhitelist("Steve"))
+        assertNotNull(db.error)
+        assertFalse(db.addPlayer("Steve"))
+        assertArrayEquals(bytes, file.readBytes())
+    }
+
+    @Test
+    fun `a failing lookup counts as not listed`() {
+        val db = object : DatabaseManager() {
+            override fun getAll() = emptyList<String>()
+            override fun add(nickname: String) = false
+            override fun remove(nickname: String) = false
+            override fun contains(nickname: String): Boolean = throw IllegalStateException("connection lost")
+        }
+        assertFalse(db.inWhitelist("Steve"))
     }
 }

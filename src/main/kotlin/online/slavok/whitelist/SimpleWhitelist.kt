@@ -10,8 +10,7 @@ import net.fabricmc.loader.api.FabricLoader
 import online.slavok.whitelist.commands.SimpleWhitelistCommand
 import online.slavok.whitelist.config.ConfigManager
 import online.slavok.whitelist.database.DatabaseManager
-import online.slavok.whitelist.database.JsonManager
-import online.slavok.whitelist.database.MySqlManager
+import online.slavok.whitelist.database.openDatabase
 import online.slavok.whitelist.events.LoginEvent
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -31,13 +30,7 @@ object SimpleWhitelist : ModInitializer {
 			Files.createDirectories(whitelistDir)
 		}
 		configManager = ConfigManager(whitelistDir.resolve("config.json").toFile())
-		if (configManager.config.databaseType == "mysql") {
-			databaseManager = MySqlManager(configManager.config.mysqlUrl)
-			logger.info("Using MySQL database")
-		} else {
-			databaseManager = JsonManager(whitelistDir.resolve(configManager.config.jsonFileName).toFile())
-			logger.info("Using JSON database")
-		}
+		databaseManager = openDatabase(configManager, whitelistDir.toFile())
 
 		// Command API v2 (1.19+) passes (dispatcher, registryAccess, environment);
 		// v1 (1.18 and earlier) passes (dispatcher, dedicated).

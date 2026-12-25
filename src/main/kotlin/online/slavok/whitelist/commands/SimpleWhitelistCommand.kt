@@ -40,6 +40,13 @@ private fun ServerCommandSource.feedback(text: Text, broadcastToOps: Boolean) {
     //?}
 }
 
+// A file or database that could not be read is reported instead of being changed.
+private fun ServerCommandSource.refused(error: String?): Boolean {
+    if (error == null) return false
+    feedback(literalText(error).colored(Formatting.DARK_RED), false)
+    return true
+}
+
 class SimpleWhitelistCommand {
     fun register(dispatcher: CommandDispatcher<ServerCommandSource>) {
         val command = dispatcher.register(
@@ -50,6 +57,7 @@ class SimpleWhitelistCommand {
                     .then(CommandManager.argument("nickname", StringArgumentType.string())
                         .suggests(onlinePlayerSuggestions())
                         .executes { context ->
+                            if (context.source.refused(SimpleWhitelist.databaseManager.error)) return@executes 0
                             val playerName = context.getArgument("nickname", String::class.java)
                             if (SimpleWhitelist.databaseManager.addPlayer(playerName)) {
                                 context.source.feedback(
@@ -71,6 +79,7 @@ class SimpleWhitelistCommand {
                     .then(CommandManager.argument("nickname", StringArgumentType.string())
                         .suggests(whitelistSuggestions())
                         .executes { context ->
+                            if (context.source.refused(SimpleWhitelist.databaseManager.error)) return@executes 0
                             val playerName = context.getArgument("nickname", String::class.java)
                             if (SimpleWhitelist.databaseManager.removePlayer(playerName)) {
                                 context.source.feedback(
@@ -90,6 +99,7 @@ class SimpleWhitelistCommand {
                 ).then(
                     literal("list")
                         .executes { context ->
+                            if (context.source.refused(SimpleWhitelist.databaseManager.error)) return@executes 0
                             val players = SimpleWhitelist.databaseManager.getAll()
                             context.source.feedback(
                                 literalText("Players on the whitelist: ${players.joinToString(", ")}").colored(Formatting.GOLD),
@@ -100,6 +110,7 @@ class SimpleWhitelistCommand {
                 ).then(
                     literal("on")
                         .executes { context ->
+                            if (context.source.refused(SimpleWhitelist.configManager.error)) return@executes 0
                             SimpleWhitelist.configManager.setWhitelist(true)
                             context.source.feedback(
                                 literalText("Whitelist is enabled").colored(Formatting.GREEN),
@@ -110,6 +121,7 @@ class SimpleWhitelistCommand {
                 ).then(
                     literal("off")
                         .executes { context ->
+                            if (context.source.refused(SimpleWhitelist.configManager.error)) return@executes 0
                             SimpleWhitelist.configManager.setWhitelist(false)
                             context.source.feedback(
                                 literalText("Whitelist is disabled").colored(Formatting.RED),
