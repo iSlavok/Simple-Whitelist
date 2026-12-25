@@ -133,7 +133,7 @@ java {
 }
 
 tasks.jar {
-    from("LICENSE") { rename { "${it}_${base.archivesName.get()}" } }
+    from(rootProject.file("LICENSE")) { rename { "${it}_${base.archivesName.get()}" } }
 }
 
 // Non-remapping build: publish the plain `jar` (there is no remapJar here).

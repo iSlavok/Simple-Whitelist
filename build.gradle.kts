@@ -228,7 +228,7 @@ java {
 }
 
 tasks.jar {
-    from("LICENSE") { rename { "${it}_${base.archivesName.get()}" } }
+    from(rootProject.file("LICENSE")) { rename { "${it}_${base.archivesName.get()}" } }
 }
 
 // Publish this version node to Modrinth (run for all nodes via `./gradlew publishMods`).

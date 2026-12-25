@@ -75,6 +75,7 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveClassifier.set("")
+    from(rootDir.resolve("../LICENSE")) { rename { "LICENSE_simple-whitelist-plugin" } }
     // Relocate HikariCP — the library most likely to clash with other DB plugins.
     // mysql-connector is left un-relocated (its META-INF/services JDBC driver entry
     // is preserved by mergeServiceFiles and Hikari resolves it via the jdbcUrl).

@@ -264,6 +264,7 @@ def packet_ids(version):
 
 
 FULL_ACCEPT = 777  # protocol number of 26.3
+SNEAK_FLAG = 735  # 1.16: interact packets end with "is sneaking"
 
 
 def varint(value):
@@ -467,11 +468,12 @@ class Bot:
         if "attack" in self.ids["play", "out"]:
             self.out("attack", entity)
         else:
-            self.out("interact", entity + varint(1) + b"\0")
+            self.out("interact", entity + varint(1) + (b"\0" if self.protocol >= SNEAK_FLAG else b""))
 
     def interact(self, entity_uuid, hand=0, sneaking=False):
         """Right-click an entity, the way a real client does it."""
-        entity, sneak = varint(self.entity(entity_uuid)), bytes([sneaking])
+        entity = varint(self.entity(entity_uuid))
+        sneak = bytes([sneaking]) if self.protocol >= SNEAK_FLAG else b""
         if "attack" in self.ids["play", "out"]:
             self.out("interact", entity + varint(hand) + b"\0" + sneak)
         else:
@@ -659,7 +661,9 @@ def run(version, jar, scenario, prepare, options):
 
         command = [java_binary(java_level(version)), "-Xmx1536M", "-XX:+UseSerialGC",
                    "-Dcom.mojang.eula.agree=true", "-DIReallyKnowWhatIAmDoingISwear=true",
-                   "-Dpaper.disableWatchdog=true", "-jar", launcher, "nogui"]
+                   "-Dpaper.disableWatchdog=true",
+                   "-DPaper.IgnoreJavaVersion=true",  # Paper 1.17 refuses the Java 17 it can run on
+                   "-jar", launcher, "nogui"]
         process = subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE, text=True,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    encoding="utf-8", errors="replace")
