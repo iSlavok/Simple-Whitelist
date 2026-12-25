@@ -1,7 +1,12 @@
 package online.slavok.whitelist.commands
 
 import com.mojang.brigadier.CommandDispatcher
+//? if >=26.4 {
+/*// 26.4 only accepts the game's own argument types; these have the same factory methods.
+import net.minecraft.commands.arguments.StringArgument as StringArgumentType*/
+//?} else {
 import com.mojang.brigadier.arguments.StringArgumentType
+//?}
 //? if >=1.22 {
 /*import net.minecraft.commands.Commands as CommandManager
 import net.minecraft.commands.Commands.literal
@@ -19,8 +24,8 @@ import online.slavok.whitelist.SimpleWhitelist
 import online.slavok.whitelist.colored
 import online.slavok.whitelist.literalText
 import online.slavok.whitelist.commands.api.Permission
-import online.slavok.whitelist.commands.suggestionProviders.PlayerSuggestionProvider
-import online.slavok.whitelist.commands.suggestionProviders.WhitelistPlayerSuggestionProvider
+import online.slavok.whitelist.commands.suggestionProviders.onlinePlayerSuggestions
+import online.slavok.whitelist.commands.suggestionProviders.whitelistSuggestions
 
 // ServerCommandSource.sendFeedback changed signature in 1.20: pre-1.20 takes a
 // Text directly, 1.20+ takes a Supplier<Text>. Branch once here instead of at
@@ -43,7 +48,7 @@ class SimpleWhitelistCommand {
                 .then(
                     literal("add")
                     .then(CommandManager.argument("nickname", StringArgumentType.string())
-                        .suggests(PlayerSuggestionProvider())
+                        .suggests(onlinePlayerSuggestions())
                         .executes { context ->
                             val playerName = context.getArgument("nickname", String::class.java)
                             if (SimpleWhitelist.databaseManager.addPlayer(playerName)) {
@@ -64,7 +69,7 @@ class SimpleWhitelistCommand {
                 ).then(
                     literal("remove")
                     .then(CommandManager.argument("nickname", StringArgumentType.string())
-                        .suggests(WhitelistPlayerSuggestionProvider())
+                        .suggests(whitelistSuggestions())
                         .executes { context ->
                             val playerName = context.getArgument("nickname", String::class.java)
                             if (SimpleWhitelist.databaseManager.removePlayer(playerName)) {

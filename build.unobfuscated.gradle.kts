@@ -1,48 +1,54 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 // Build script for the unobfuscated era (Minecraft 26+). No Yarn mappings exist;
 // the game ships with Mojang names, so this uses the non-remapping Loom variant.
 plugins {
     id("dev.kikugie.stonecutter")
-    id("net.fabricmc.fabric-loom") version "1.17.17" // non-remapping variant
+    id("net.fabricmc.fabric-loom") version "1.20.2" // non-remapping variant
     // Kotlin 2.0 can't run on JDK 25 (it fails to parse the "25.x" version string),
     // and building 26+ requires JDK 25. This node is non-remapping, so a newer
     // Kotlin here has no metadata-remap impact on the yarn nodes.
     kotlin("jvm") version "2.4.10"
     kotlin("plugin.serialization") version "2.4.10"
-    id("me.modmuss50.mod-publish-plugin") version "0.8.4"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 data class Unobf(
     val fapi: String,
     val flk: String,
     val runtimeJava: Int,       // Java the game requires at runtime (fabric.mod.json + mixin level)
-    val depends: String,
-    val gameVersions: List<String>,
-)
+    val gameVersions: List<String>, // every version this jar is claimed to run on, ascending
+) {
+    val depends: String get() = ">=${gameVersions.first()} <=${gameVersions.last()}"
+}
 
-// Our own bytecode targets 21 (Kotlin 2.0 can't emit 25 yet); Java 21 classes run
-// fine on the game's Java 25 runtime. The mixin compatibility level must match the
-// game's class version, so it uses runtimeJava.
+// Our own bytecode targets 21; Java 21 classes run fine on the game's Java 25 runtime. The
+// mixin compatibility level must match the game's class version, so it uses runtimeJava.
 val compileJava = 21
 
 val mcVersion = stonecutter.current.version
 val u = when (mcVersion) {
     "26.1.2" -> Unobf(
-        fapi = "0.155.2+26.1.2",
+        fapi = "0.155.5+26.1.2",
         flk = "1.13.13+kotlin.2.4.10",
         runtimeJava = 25,
-        depends = ">=26.1 <26.2",
         gameVersions = listOf("26.1", "26.1.1", "26.1.2"),
     )
     "26.2" -> Unobf(
-        fapi = "0.155.2+26.2",
+        fapi = "0.161.2+26.2",
         flk = "1.13.13+kotlin.2.4.10",
         runtimeJava = 25,
-        depends = ">=26.2 <27",
-        gameVersions = listOf("26.2"),
+        gameVersions = listOf("26.2", "26.3"),
+    )
+    // 26.4 renamed the login handler's profile field and changed how commands are built.
+    "26.4.1" -> Unobf(
+        fapi = "0.170.1+26.4.1",
+        flk = "1.13.13+kotlin.2.4.10",
+        runtimeJava = 25,
+        gameVersions = listOf("26.4", "26.4.1"),
     )
     else -> error("Unconfigured Minecraft version: $mcVersion")
 }
@@ -80,11 +86,32 @@ tasks.test {
     useJUnitPlatform()
 }
 
+// This jar is compiled against one Minecraft version but claims a whole band of versions.
+// Describe that claim next to the jar: scripts/verify_compat.py and scripts/smoke_server.py
+// read it and prove every claimed version, instead of trusting the list above.
+val writeCompatManifest by tasks.registering {
+    val jarFile = tasks.named<AbstractArchiveTask>("jar").flatMap { it.archiveFile }
+    val manifest = layout.buildDirectory.file("compat.json")
+    val anchor = mcVersion
+    val claimed = u.gameVersions
+    inputs.property("claimed", claimed)
+    inputs.property("jar", jarFile.map { it.asFile.absolutePath })
+    outputs.file(manifest)
+    doLast {
+        val versions = claimed.joinToString(", ") { "\"$it\"" }
+        manifest.get().asFile.writeText(
+            """{"jar": "${jarFile.get().asFile.invariantSeparatorsPath}", "anchor": "$anchor", "minecraft": [$versions]}""" + "\n",
+        )
+    }
+}
+tasks.named("assemble") { dependsOn(writeCompatManifest) }
+
 tasks.processResources {
     val props = mapOf(
         "version" to project.version,
         "java_level" to u.runtimeJava,
         "minecraft_dep" to u.depends,
+        "fabric_api_id" to "fabric-api", // the old "fabric" alias is gone in 26+
         "modmenu_entrypoint" to "", // no ModMenu integration on 26+ yet
     )
     inputs.properties(props)
@@ -95,6 +122,7 @@ tasks.withType<JavaCompile>().configureEach { options.release.set(compileJava) }
 
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions.jvmTarget.set(JvmTarget.fromTarget(compileJava.toString()))
+    compilerOptions.apiVersion.set(KotlinVersion.KOTLIN_2_0) // see build.gradle.kts
 }
 
 java {
