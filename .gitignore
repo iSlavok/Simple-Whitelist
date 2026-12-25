@@ -44,3 +44,13 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# logs
+logs/
+
+# Byte-compiled helper scripts under scripts/
+__pycache__/
+*.pyc
+
+# kotlin daemon
+.kotlin/

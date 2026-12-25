@@ -5,8 +5,8 @@ plugins {
     kotlin("jvm") version "2.4.10"
     kotlin("plugin.serialization") version "2.4.10"
     id("com.gradleup.shadow") version "9.6.1"
-    id("xyz.jpenilla.run-paper") version "3.0.2"
-    id("me.modmuss50.mod-publish-plugin") version "0.8.4"
+    id("xyz.jpenilla.run-paper") version "3.2.0"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 group = "online.slavok"
@@ -75,6 +75,7 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveClassifier.set("")
+    from(rootDir.resolve("../LICENSE")) { rename { "LICENSE_simple-whitelist-plugin" } }
     // Relocate HikariCP — the library most likely to clash with other DB plugins.
     // mysql-connector is left un-relocated (its META-INF/services JDBC driver entry
     // is preserved by mergeServiceFiles and Hikari resolves it via the jdbcUrl).
@@ -88,6 +89,24 @@ tasks.shadowJar {
 // (both would be simple-whitelist-plugin-<version>.jar).
 tasks.jar { enabled = false }
 tasks.assemble { dependsOn(tasks.shadowJar) }
+
+// What this jar claims, for scripts/smoke_server.py --plugin. Paper never released builds for
+// 1.20.3, 1.21.2 and 26.1, so those three cannot be tested (nor run) there.
+val writeCompatManifest by tasks.registering {
+    val jarFile = tasks.shadowJar.flatMap { it.archiveFile }
+    val manifest = layout.buildDirectory.file("compat.json")
+    val versions = providers.gradleProperty("paper_versions").get().split(",")
+    inputs.property("versions", versions)
+    inputs.property("jar", jarFile.map { it.asFile.absolutePath })
+    outputs.file(manifest)
+    doLast {
+        val list = versions.joinToString(", ") { "\"$it\"" }
+        manifest.get().asFile.writeText(
+            """{"jar": "${jarFile.get().asFile.invariantSeparatorsPath}", "minecraft": [$list]}""" + "\n",
+        )
+    }
+}
+tasks.assemble { dependsOn(writeCompatManifest) }
 
 // `./gradlew -p plugin runServer` boots a real Paper server with the shaded jar
 // (run-paper auto-uses the shadowJar output). Override MC with -Prun_mc=1.21.8.
@@ -114,11 +133,11 @@ publishMods {
         projectId.set(providers.gradleProperty("modrinth_id"))
         accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
         // Stable Bukkit API — one jar spans the range; mod-publish resolves the concrete
-        // version list from Modrinth at publish time. Start at 1.20 (our plugin.yml
-        // api-version); widen `end` once the plugin is verified on newer servers.
+        // version list from Modrinth at publish time. Start at 1.18 (plugin.yml api-version);
+        // widen `end` once scripts/check.sh --smoke passes on newer servers.
         minecraftVersionRange {
             start = "1.18"
-            end = "26.2"
+            end = "26.4.1"
         }
     }
 }

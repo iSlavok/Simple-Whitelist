@@ -29,8 +29,8 @@
 		"fabricloader": ">=0.15.11",
 		"minecraft": "${minecraft_dep}",
 		"java": ">=${java_level}",
-		"fabric-api": "*",
-		"fabric-language-kotlin": "*"
+		"${fabric_api_id}": "*",
+		"fabric-language-kotlin": ">=1.11.0"
 	},
 	"suggests": {
 		"fabric-permissions-api-v0": "*",

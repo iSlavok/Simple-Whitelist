@@ -1,7 +1,10 @@
 package online.slavok.whitelist.config
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import online.slavok.whitelist.database.openDatabase
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -45,12 +48,49 @@ class ConfigManagerTest {
     }
 
     @Test
-    fun `corrupt config falls back to defaults`() {
+    fun `unreadable config is kept and the whitelist stays on`() {
+        val broken = listOf("}{ not json", "", """{"whitelist":false}""")
+        for (content in broken) {
+            val file = configFile()
+            file.writeText(content)
+            val manager = ConfigManager(file)
+            assertNotNull(manager.error)
+            assertTrue(manager.config.whitelist)
+            assertFalse(manager.setWhitelist(false))
+            assertTrue(manager.config.whitelist)
+            assertEquals(content, file.readText())
+        }
+    }
+
+    @Test
+    fun `unreadable config lets nobody in, not even names in whitelist json`() {
+        val list = File(dir.toFile(), "whitelist.json")
+        list.writeText("""["Steve"]""")
+        configFile().writeText("}{ not json")
+        val db = openDatabase(ConfigManager(configFile()), dir.toFile())
+        assertNotNull(db.error)
+        assertFalse(db.inWhitelist("Steve"))
+        assertFalse(db.addPlayer("Alex"))
+        assertEquals("""["Steve"]""", list.readText())
+    }
+
+    @Test
+    fun `a byte order mark does not make the config unreadable`() {
         val file = configFile()
-        file.writeText("}{ not json")
-        val cfg = ConfigManager(file).config
-        // negative control: a corrupt file must NOT leave whitelist disabled/undefined
-        assertTrue(cfg.whitelist)
-        assertEquals("json", cfg.databaseType)
+        file.writeText("\uFEFF" + """{"whitelist":false,"databaseType":"json","mysqlUrl":"x","jsonFileName":"w.json"}""")
+        val manager = ConfigManager(file)
+        assertNull(manager.error)
+        assertFalse(manager.config.whitelist)
+    }
+
+    @Test
+    fun `unreachable mysql lets nobody in`() {
+        val file = configFile()
+        file.writeText(
+            """{"whitelist":true,"databaseType":"mysql","mysqlUrl":"jdbc:mysql://127.0.0.1:1/none","jsonFileName":"w.json"}"""
+        )
+        val db = openDatabase(ConfigManager(file), dir.toFile())
+        assertNotNull(db.error)
+        assertFalse(db.inWhitelist("Steve"))
     }
 }
