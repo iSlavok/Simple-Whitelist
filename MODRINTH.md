@@ -1,6 +1,6 @@
 # Simple Whitelist
 
-A simple, username-based whitelist for dedicated Minecraft servers, available both as a **Fabric mod** and as a **server plugin**. Minecraft **1.18 – 26.4.1**. Players do not need to install anything.
+A simple, username-based whitelist for dedicated Minecraft servers, available both as a **Fabric mod** and as a **server plugin**.
 
 ## Features
 
