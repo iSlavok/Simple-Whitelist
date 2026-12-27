@@ -6,7 +6,7 @@ A Fabric mod and server plugin for Minecraft **1.18 – 26.4.1** that provides a
 
 - **Whitelist based on usernames:** The whitelist system is based on usernames, not UUIDs. Names are case-sensitive — `Steve` and `steve` are treated as different players.
 - **Database storage:** You can choose between storing the whitelist data in a JSON file or a MySQL database.
-- **ModMenu screen (client, 1.21 – 1.21.11):** With [ModMenu](https://modrinth.com/mod/modmenu) installed, a minimal config screen lets you toggle the whitelist — handy when you open a singleplayer world to LAN.
+- **ModMenu screen (client, 1.21 – 1.21.11):** With [ModMenu](https://modrinth.com/mod/modmenu) installed, a minimal config screen lets you toggle the whitelist. The mod itself is meant for dedicated servers, not for singleplayer.
 
 ## Server plugin (Bukkit/Spigot/Paper/Purpur/Folia)
 
