@@ -8,24 +8,28 @@ pluginManagement {
 }
 
 plugins {
-    id("dev.kikugie.stonecutter") version "0.9.7"
+    id("dev.kikugie.stonecutter") version "0.10.1"
 }
 
 stonecutter {
     kotlinController = true
     centralScript = "build.gradle.kts"
     create(rootProject) {
-        // Each anchor's jar covers a whole patch band via the version range in
-        // fabric.mod.json. More anchors are added in later PRs.
-        versions("1.18.2", "1.19.4", "1.20.1", "1.20.6", "1.21.10")
-        // Minecraft 26+ is unobfuscated and needs JDK 25 + a non-remapping
-        // toolchain, so it lives in its own build script and is only registered
-        // when the running JDK can build it (keeps the project buildable on 17/21).
-        if (JavaVersion.current().majorVersion.toInt() >= 25) {
-            version("26.1.2", "26.1.2").buildscript = "build.unobfuscated.gradle.kts"
-            version("26.2", "26.2").buildscript = "build.unobfuscated.gradle.kts"
+        // Each anchor's jar covers a band of versions, listed in its build script. A band is
+        // split where an API or an intermediary id this mod uses changed;
+        // scripts/check.sh proves every claimed version resolves.
+        versions("1.18.2", "1.19.4", "1.20.1", "1.20.4", "1.20.6", "1.21.8", "1.21.10", "1.21.11")
+        // Minecraft 26+ is unobfuscated and needs JDK 25 + a non-remapping toolchain, so it
+        // lives in its own build script. The daemon is pinned to 25 in
+        // gradle/gradle-daemon-jvm.properties. Fail loudly on anything older: quietly
+        // leaving these nodes out makes a release that is missing versions.
+        check(JavaVersion.current() >= JavaVersion.VERSION_25) {
+            "Building every version needs a JDK 25 Gradle daemon, this is ${JavaVersion.current()}"
         }
-        vcsVersion = "1.21.10"
+        for (mc in listOf("26.1.2", "26.2", "26.4.1")) {
+            version(mc, mc).buildscript = "build.unobfuscated.gradle.kts"
+        }
+        vcsVersion = "1.21.8"
     }
 }
 

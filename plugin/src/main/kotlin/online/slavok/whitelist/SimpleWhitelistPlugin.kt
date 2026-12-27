@@ -2,8 +2,7 @@ package online.slavok.whitelist
 
 import online.slavok.whitelist.config.ConfigManager
 import online.slavok.whitelist.database.DatabaseManager
-import online.slavok.whitelist.database.JsonManager
-import online.slavok.whitelist.database.MySqlManager
+import online.slavok.whitelist.database.openDatabase
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
 
@@ -19,13 +18,7 @@ open class SimpleWhitelistPlugin : JavaPlugin() {
     override fun onEnable() {
         if (!dataFolder.exists()) dataFolder.mkdirs()
         configManager = ConfigManager(File(dataFolder, "config.json"))
-        databaseManager = if (configManager.config.databaseType == "mysql") {
-            logger.info("Using MySQL database")
-            MySqlManager(configManager.config.mysqlUrl)
-        } else {
-            logger.info("Using JSON database")
-            JsonManager(File(dataFolder, configManager.config.jsonFileName))
-        }
+        databaseManager = openDatabase(configManager, dataFolder)
 
         server.pluginManager.registerEvents(
             WhitelistListener(configManager, databaseManager), this,

@@ -26,6 +26,16 @@ class WhitelistCommand(
         args: Array<out String>,
     ): Boolean {
         if (args.isEmpty()) return usage(sender)
+        // A file or database that could not be read is reported instead of being changed.
+        val error = when (args[0].lowercase()) {
+            "add", "remove", "list" -> databaseManager.error
+            "on", "off" -> configManager.error
+            else -> null
+        }
+        if (error != null) {
+            sender.sendMessage("${ChatColor.DARK_RED}$error")
+            return true
+        }
         when (args[0].lowercase()) {
             "add" -> {
                 val name = args.getOrNull(1) ?: return usage(sender)

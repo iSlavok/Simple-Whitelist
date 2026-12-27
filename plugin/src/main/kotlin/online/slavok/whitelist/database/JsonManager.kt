@@ -20,20 +20,21 @@ class JsonManager(
     private val file: File,
 ) : DatabaseManager() {
     private val lock = Any()
-    private val players: MutableSet<String>
+    private val players: MutableSet<String> = LinkedHashSet()
+
+    /** Set if the file exists but cannot be read. It is then never written: see [add]. */
+    final override var error: String? = null
+        private set
 
     init {
-        players = synchronized(lock) {
-            if (file.exists()) {
-                try {
-                    Json.decodeFromString<List<String>>(file.readText())
-                        .mapTo(LinkedHashSet()) { normalize(it) }
-                } catch (e: Exception) {
-                    logger.warn("Error loading whitelist file, starting empty: ${e.message}")
-                    LinkedHashSet()
-                }
-            } else {
-                LinkedHashSet()
+        // notExists is false when existence cannot be determined, which must not count as absent.
+        if (!Files.notExists(file.toPath())) {
+            try {
+                Json.decodeFromString<List<String>>(readUtf8(file)).forEach { players.add(normalize(it)) }
+            } catch (e: Exception) {
+                error = "${file.name} could not be read, so nobody can join. " +
+                    "Fix or delete it and restart the server."
+                logger.error("$error File: ${file.absolutePath}, reason: ${e.message}")
             }
         }
     }
@@ -41,7 +42,7 @@ class JsonManager(
     override fun getAll(): List<String> = synchronized(lock) { players.toList() }
 
     override fun add(nickname: String): Boolean = synchronized(lock) {
-        if (!players.add(nickname)) return false
+        if (error != null || !players.add(nickname)) return false
         savePlayers()
         true
     }

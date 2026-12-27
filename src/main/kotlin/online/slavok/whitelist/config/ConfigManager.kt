@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import online.slavok.whitelist.database.readUtf8
 
 private val logger = LoggerFactory.getLogger("simple-whitelist")
 
@@ -24,20 +25,33 @@ class ConfigManager(
     )
         private set
 
+    /**
+     * Why config.json could not be read, or null. While set, the file is left exactly as it
+     * is and the defaults above are only held in memory: the whitelist stays on.
+     */
+    var error: String? = null
+        private set
+
     init {
-        if (configFile.exists()) {
+        // notExists is false when existence cannot be determined, which must not count as absent.
+        if (!Files.notExists(configFile.toPath())) {
             try {
-                config = json.decodeFromString(configFile.readText())
+                config = json.decodeFromString(readUtf8(configFile))
             } catch (e: Exception) {
-                logger.warn("Error loading config: ${e.message}")
+                error = "${configFile.name} could not be read, so nobody can join. " +
+                    "Fix or delete it and restart the server."
+                logger.error("$error File: ${configFile.absolutePath}, reason: ${e.message}")
             }
         }
-        saveConfig()
+        if (error == null) saveConfig()
     }
 
-    fun setWhitelist(enabled: Boolean) = synchronized(lock) {
+    /** Returns false, changing nothing, if config.json could not be read. */
+    fun setWhitelist(enabled: Boolean): Boolean = synchronized(lock) {
+        if (error != null) return false
         config.whitelist = enabled
         saveConfig()
+        true
     }
 
     private fun saveConfig() = synchronized(lock) {
