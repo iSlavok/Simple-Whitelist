@@ -146,9 +146,9 @@ publishMods {
     modrinth {
         projectId.set(providers.gradleProperty("modrinth_id"))
         accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        // Modrinth guesses when this is missing, and rejects projects over it. Server-side only;
-        // players can join without the mod.
-        environment.set(SERVER_ONLY)
+        // Modrinth guesses when this is missing, and rejects projects over it. A whitelist has
+        // no use in singleplayer; players can join without the mod.
+        environment.set(DEDICATED_SERVER_ONLY)
         minecraftVersions.addAll(u.gameVersions)
         requires("fabric-api")
         requires("fabric-language-kotlin")

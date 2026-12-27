@@ -132,9 +132,9 @@ publishMods {
     modrinth {
         projectId.set(providers.gradleProperty("modrinth_id"))
         accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        // Modrinth guesses when this is missing, and rejects projects over it. Server-side only;
-        // players can join without the mod.
-        environment.set(SERVER_ONLY)
+        // Modrinth guesses when this is missing, and rejects projects over it. A whitelist has
+        // no use in singleplayer; players can join without the mod.
+        environment.set(DEDICATED_SERVER_ONLY)
         // Stable Bukkit API — one jar spans the range; mod-publish resolves the concrete
         // version list from Modrinth at publish time. Start at 1.18 (plugin.yml api-version);
         // widen `end` once scripts/check.sh --smoke passes on newer servers.
